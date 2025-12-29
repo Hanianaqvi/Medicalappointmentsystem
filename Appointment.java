@@ -1,6 +1,10 @@
 package model;
 
+/**
+ * Represents an Appointment between a patient and a doctor.
+ */
 public class Appointment {
+
     private int appointmentId;
     private int patientId;
     private int doctorId;
@@ -8,7 +12,16 @@ public class Appointment {
     private String timeSlot;
     private String status;
 
-    // Constructor
+    /**
+     * Default constructor.
+     */
+    public Appointment() {
+        // Default constructor
+    }
+
+    /**
+     * Creates a new Appointment with all details.
+     */
     public Appointment(int appointmentId, int patientId, int doctorId,
                        String date, String timeSlot, String status) {
         this.appointmentId = appointmentId;
@@ -40,10 +53,9 @@ public class Appointment {
 
     @Override
     public String toString() {
-        return "Appointment #" + appointmentId +
-                " | Patient: " + patientId +
-                " | Doctor: " + doctorId +
-                " | " + date + " at " + timeSlot +
-                " | Status: " + status;
+        return String.format(
+            "Appointment #%d | Patient ID: %d | Doctor ID: %d | Date: %s | Time: %s | Status: %s",
+            appointmentId, patientId, doctorId, date, timeSlot, status
+        );
     }
 }
