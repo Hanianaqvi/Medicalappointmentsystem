@@ -8,18 +8,25 @@
 #include <sstream>
 #include <algorithm>
 #include <climits>
+
 using namespace std;
 
-// ===== LEVEL-1 DSA: QUEUE =====
+// ===========================================================
+// LEVEL 1: APPOINTMENT REQUEST QUEUE (FIFO)
+// ===========================================================
 queue<string> appointmentQueue;
 
-// ===== LEVEL-2 DSA: MIN HEAP (PRIORITY QUEUE) =====
+
+// ===========================================================
+// LEVEL 2: DOCTOR LOAD MANAGEMENT (MIN HEAP)
+// ===========================================================
 struct Doctor {
     int id;
     string name;
     string specialization;
     int appointmentCount;
 
+    // Comparison for min heap based on appointment load
     bool operator>(const Doctor& other) const {
         return appointmentCount > other.appointmentCount;
     }
@@ -28,33 +35,39 @@ struct Doctor {
 priority_queue<Doctor, vector<Doctor>, greater<Doctor>> doctorMinHeap;
 vector<Doctor> allDoctors;
 
-// ===== NEW: DOCTOR NETWORK GRAPH WITH DIJKSTRA =====
+
+// ===========================================================
+// LEVEL 3: DOCTOR NETWORK GRAPH (DIJKSTRA + BFS + DFS)
+// ===========================================================
 class DoctorNetworkGraph {
 private:
-    map<int, vector<pair<int, int>>> adjList; // doctorId -> {connectedDoctor, weight}
+    map<int, vector<pair<int, int>>> adjList;   // doctorId -> {connectedDoctor, weight}
     map<int, string> doctorNames;
     map<int, string> specializations;
 
 public:
+    // Add doctor node
     void addDoctor(int id, string name, string specialization) {
         doctorNames[id] = name;
         specializations[id] = specialization;
     }
 
+    // Add connection between doctors
     void addConnection(int doctor1, int doctor2, int weight) {
         adjList[doctor1].push_back({ doctor2, weight });
         adjList[doctor2].push_back({ doctor1, weight });
     }
 
-    // Dijkstra's Algorithm - Find shortest path for doctor referrals
+    // Dijkstra Algorithm: shortest referral path
     pair<int, vector<int>> findShortestPath(int startDoctor, int endDoctor) {
         map<int, int> distance;
         map<int, int> previous;
-        set<pair<int, int>> pq; // {distance, doctorId}
+        set<pair<int, int>> pq;
 
         for (auto& pair : adjList) {
             distance[pair.first] = INT_MAX;
         }
+
         distance[startDoctor] = 0;
         pq.insert({ 0, startDoctor });
 
@@ -92,11 +105,11 @@ public:
         return { distance[endDoctor], path };
     }
 
-    // BFS - Find all doctors within certain distance/load range
+    // BFS: find nearby doctors within range
     vector<int> findNearbyDoctors(int startDoctor, int maxDistance) {
         vector<int> reachable;
         map<int, bool> visited;
-        queue<pair<int, int>> q; // {doctorId, currentDistance}
+        queue<pair<int, int>> q;
 
         q.push({ startDoctor, 0 });
         visited[startDoctor] = true;
@@ -124,13 +137,14 @@ public:
         return reachable;
     }
 
-    // DFS - Detect referral cycles
+    // DFS: cycle detection
     bool hasCycle(int doctor, map<int, bool>& visited, map<int, bool>& recStack) {
         visited[doctor] = true;
         recStack[doctor] = true;
 
         for (auto& neighbor : adjList[doctor]) {
             int nextDoctor = neighbor.first;
+
             if (!visited[nextDoctor]) {
                 if (hasCycle(nextDoctor, visited, recStack))
                     return true;
@@ -155,14 +169,14 @@ public:
         return false;
     }
 
-    // Find optimal doctor using graph distance and load
+    // Optimal doctor selection
     int findOptimalDoctor(int patientLocation, vector<int>& availableDoctors) {
         int optimalDoctor = -1;
         int minCost = INT_MAX;
 
         for (int doctorId : availableDoctors) {
-            // Find doctor in allDoctors vector
             Doctor* doc = nullptr;
+
             for (auto& d : allDoctors) {
                 if (d.id == doctorId) {
                     doc = &d;
@@ -171,10 +185,8 @@ public:
             }
 
             if (doc != nullptr) {
-                // Cost = distance + load factor
                 auto pathResult = findShortestPath(patientLocation, doctorId);
-                int distance = pathResult.first;
-                int cost = distance + (doc->appointmentCount * 10); // Weight load heavily
+                int cost = pathResult.first + (doc->appointmentCount * 10);
 
                 if (cost < minCost) {
                     minCost = cost;
@@ -186,33 +198,39 @@ public:
         return optimalDoctor;
     }
 
+    // Save graph analysis
     void saveNetworkAnalysis(string filename) {
         ofstream outFile(filename);
-        outFile << "=== DOCTOR NETWORK ANALYSIS ===\n\n";
 
+        outFile << "=== DOCTOR NETWORK ANALYSIS ===\n\n";
         outFile << "Total Doctors: " << adjList.size() << "\n\n";
 
         for (auto& pair : adjList) {
             int doctorId = pair.first;
             outFile << "Doctor ID: " << doctorId
-                << " | Name: " << doctorNames[doctorId]
-                << " | Specialization: " << specializations[doctorId] << "\n";
-            outFile << "Connected to " << pair.second.size() << " doctors:\n";
+                    << " | Name: " << doctorNames[doctorId]
+                    << " | Specialization: " << specializations[doctorId] << "\n";
+
             for (auto& conn : pair.second) {
-                outFile << "  -> Doctor " << conn.first
-                    << " (weight: " << conn.second << ")\n";
+                outFile << " -> Connected to Doctor " << conn.first
+                        << " (weight: " << conn.second << ")\n";
             }
             outFile << "\n";
         }
 
-        outFile << "Cycle Detection: " << (detectCycles() ? "CYCLES DETECTED" : "NO CYCLES") << "\n";
+        outFile << "Cycle Detection: "
+                << (detectCycles() ? "CYCLES DETECTED" : "NO CYCLES") << "\n";
+
         outFile.close();
     }
 };
 
 DoctorNetworkGraph doctorGraph;
 
-// ===== OPERATIONS =====
+
+// ===========================================================
+// OPERATIONS
+// ===========================================================
 void loadDoctors() {
     ifstream inFile("../DataFiles/doctors.txt");
     string line;
@@ -229,14 +247,10 @@ void loadDoctors() {
 
         allDoctors.push_back(d);
         doctorMinHeap.push(d);
-
-        // Add to network graph
         doctorGraph.addDoctor(d.id, d.name, d.specialization);
     }
     inFile.close();
 
-    // Create sample network connections (weight = proximity/collaboration level)
-    // You can modify these based on actual hospital layout
     if (allDoctors.size() >= 4) {
         doctorGraph.addConnection(allDoctors[0].id, allDoctors[1].id, 1);
         doctorGraph.addConnection(allDoctors[0].id, allDoctors[2].id, 2);
@@ -257,14 +271,12 @@ void assignAppointment() {
     ofstream outFile("../DataFiles/assignment_output.txt");
 
     if (!doctorMinHeap.empty()) {
-        // Get doctor with minimum load - O(log n)
         Doctor assignedDoctor = doctorMinHeap.top();
         doctorMinHeap.pop();
 
         assignedDoctor.appointmentCount++;
         doctorMinHeap.push(assignedDoctor);
 
-        // Update in vector
         for (auto& doc : allDoctors) {
             if (doc.id == assignedDoctor.id) {
                 doc.appointmentCount = assignedDoctor.appointmentCount;
@@ -273,129 +285,29 @@ void assignAppointment() {
         }
 
         outFile << "SUCCESS\n";
-        outFile << "Assigned Doctor:\n";
         outFile << assignedDoctor.id << ","
-            << assignedDoctor.name << ","
-            << assignedDoctor.specialization << ","
-            << assignedDoctor.appointmentCount << "\n\n";
-
-        // Use graph to find nearby alternative doctors
-        vector<int> nearbyDoctors = doctorGraph.findNearbyDoctors(assignedDoctor.id, 3);
-        if (nearbyDoctors.size() > 1) {
-            outFile << "Alternative Nearby Doctors:\n";
-            for (int docId : nearbyDoctors) {
-                if (docId != assignedDoctor.id) {
-                    for (const auto& doc : allDoctors) {
-                        if (doc.id == docId) {
-                            outFile << doc.id << "," << doc.name << ","
-                                << doc.specialization << ","
-                                << doc.appointmentCount << "\n";
-                            break;
-                        }
-                    }
-                }
-            }
-        }
+                << assignedDoctor.name << ","
+                << assignedDoctor.specialization << ","
+                << assignedDoctor.appointmentCount << "\n";
     }
     else {
         outFile << "ERROR: No doctors available\n";
     }
-    outFile.close();
 
-    // Save updated doctor list
-    ofstream docFile("../DataFiles/doctors.txt");
-    for (const auto& doc : allDoctors) {
-        docFile << doc.id << "," << doc.name << ","
-            << doc.specialization << "," << doc.appointmentCount << "\n";
-    }
-    docFile.close();
+    outFile.close();
 }
 
 void getDoctorLoadStatus() {
     ofstream outFile("../DataFiles/load_status.txt");
 
-    priority_queue<Doctor, vector<Doctor>, greater<Doctor>> tempHeap = doctorMinHeap;
-
+    priority_queue<Doctor, vector<Doctor>, greater<Doctor>> temp = doctorMinHeap;
     outFile << "DOCTOR_LOAD_STATUS\n";
-    while (!tempHeap.empty()) {
-        Doctor d = tempHeap.top();
-        tempHeap.pop();
+
+    while (!temp.empty()) {
+        Doctor d = temp.top();
+        temp.pop();
         outFile << d.id << "," << d.name << ","
-            << d.specialization << "," << d.appointmentCount << "\n";
-    }
-    outFile.close();
-}
-
-void getQueueStatus() {
-    ofstream outFile("../DataFiles/queue_status.txt");
-    outFile << "QUEUE_SIZE: " << appointmentQueue.size() << "\n";
-
-    queue<string> tempQueue = appointmentQueue;
-    while (!tempQueue.empty()) {
-        outFile << tempQueue.front() << "\n";
-        tempQueue.pop();
-    }
-    outFile.close();
-}
-
-void findOptimalReferral() {
-    ifstream inFile("../DataFiles/referral_query.txt");
-    int fromDoctor, toDoctor;
-    inFile >> fromDoctor >> toDoctor;
-    inFile.close();
-
-    auto result = doctorGraph.findShortestPath(fromDoctor, toDoctor);
-
-    ofstream outFile("../DataFiles/referral_path.txt");
-    outFile << "=== OPTIMAL REFERRAL PATH ===\n";
-    outFile << "From Doctor " << fromDoctor << " to Doctor " << toDoctor << "\n";
-    outFile << "Shortest Distance: " << result.first << "\n";
-    outFile << "Path: ";
-
-    for (size_t i = 0; i < result.second.size(); i++) {
-        outFile << result.second[i];
-        if (i < result.second.size() - 1) outFile << " -> ";
-    }
-    outFile << "\n";
-    outFile.close();
-}
-
-void analyzeNetwork() {
-    doctorGraph.saveNetworkAnalysis("../DataFiles/doctor_network_analysis.txt");
-}
-
-void findOptimalDoctorAssignment() {
-    ifstream inFile("../DataFiles/optimal_assignment_query.txt");
-    int patientLocation;
-    inFile >> patientLocation;
-    inFile.close();
-
-    // Get all doctors with reasonable load
-    vector<int> availableDoctors;
-    for (const auto& doc : allDoctors) {
-        if (doc.appointmentCount < 10) { // Threshold
-            availableDoctors.push_back(doc.id);
-        }
-    }
-
-    int optimalDoctor = doctorGraph.findOptimalDoctor(patientLocation, availableDoctors);
-
-    ofstream outFile("../DataFiles/optimal_assignment.txt");
-    outFile << "OPTIMAL_DOCTOR_ASSIGNMENT\n";
-    outFile << "Patient Location: " << patientLocation << "\n";
-
-    if (optimalDoctor != -1) {
-        for (const auto& doc : allDoctors) {
-            if (doc.id == optimalDoctor) {
-                outFile << "Optimal Doctor: " << doc.id << " - " << doc.name
-                    << " (" << doc.specialization << ")\n";
-                outFile << "Current Load: " << doc.appointmentCount << " appointments\n";
-                break;
-            }
-        }
-    }
-    else {
-        outFile << "No optimal doctor found\n";
+                << d.specialization << "," << d.appointmentCount << "\n";
     }
     outFile.close();
 }
@@ -403,29 +315,13 @@ void findOptimalDoctorAssignment() {
 int main() {
     loadDoctors();
 
-    ifstream commandFile("../DataFiles/load_command.txt");
+    ifstream cmd("../DataFiles/load_command.txt");
     string command;
-    getline(commandFile, command);
-    commandFile.close();
+    getline(cmd, command);
+    cmd.close();
 
-    if (command == "ASSIGN_APPOINTMENT") {
-        assignAppointment();
-    }
-    else if (command == "GET_LOAD_STATUS") {
-        getDoctorLoadStatus();
-    }
-    else if (command == "GET_QUEUE_STATUS") {
-        getQueueStatus();
-    }
-    else if (command == "FIND_REFERRAL_PATH") {
-        findOptimalReferral();
-    }
-    else if (command == "ANALYZE_NETWORK") {
-        analyzeNetwork();
-    }
-    else if (command == "FIND_OPTIMAL_DOCTOR") {
-        findOptimalDoctorAssignment();
-    }
+    if (command == "ASSIGN_APPOINTMENT") assignAppointment();
+    else if (command == "GET_LOAD_STATUS") getDoctorLoadStatus();
 
     return 0;
 }
